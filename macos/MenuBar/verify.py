@@ -72,12 +72,19 @@ with tempfile.TemporaryDirectory(prefix='verification-', dir=build) as temporary
 
     collector = target / 'collector.sh'
     # 自分で作る静的collectorだけを実行。OSプロセスを照会しない。
-    collector.write_text('#!/bin/sh\ncat "' + str(root / 'Fixtures/partial.json') + '"\nexit 40\n')
+    started_marker = target / 'collector-started'
+    collector.write_text('#!/bin/sh\n: > "' + str(started_marker) + '"\ncat "'
+                         + str(root / 'Fixtures/partial.json') + '"\nexit 40\n')
     collector.chmod(0o700)
     args = [str(app), '--cli', str(collector), '--state', str(target / 'cache/latest.json'),
             '--scope', 'legacy', '--no-ui', '--smoke-seconds', '2']
     running = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    time.sleep(0.3)
+    deadline = time.monotonic() + 15
+    while not started_marker.exists() and running.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.02)
+    if not started_marker.exists():
+        output, errors = running.communicate(timeout=18)
+        raise AssertionError(('収集器の起動を確認できない', running.returncode, errors))
     duplicate = subprocess.run(args, capture_output=True, text=True)
     assert duplicate.returncode == 40, '同一stateの二重起動を拒否しなかった'
     output, errors = running.communicate(timeout=18)
