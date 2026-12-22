@@ -2,6 +2,8 @@
 
 # `Repo` `preflight`レビュー記録
 
+> 2026-12-22 から、このリポジトリでは repo-preflight と AI Ratchet Gate を使っていません。以下は当時の記録です。
+
 ## 対象と公開境界
 
 - `repository`: `nexus-ai-2045/runtime-process-guard`
@@ -21,51 +23,19 @@
 
 整合契約は `.repo-preflight-consistency.json` を正とする。検査ロジックの複製はしない。
 
-### トリガ方針（`Actions` 課金）
-
-- 開発保証の専用 `workflow`（旧 `repository-guarantees.yml`、`workflow_dispatch` のみ）は、実行 0 回で検査が必須チェック `all-green`（`preflight.yml`）と `ci.yml` の `consistency` に重なるため 2026-10-25 に外した
-- `workflow_dispatch` で `BASE` と `HEAD` が同一（空 `diff`）のときは差分検査を緑にしない（`fail-closed`）
-- 既存の `ci.yml`（`pytest` + 薄い `consistency`）は別契約。本節の開発保証とは混ぜない
-- `ci.yml` は `pull_request` と `main` への `push` で走る（全枝の `push` は `PR` と二重になるため 2026-10-25 に `main` だけにした）
-- `ci.yml` の `consistency` の比較元は、`PR` なら `base` `branch`、`push` なら直前の `push`（無ければ直前のコミット、初回コミットは空ツリーで全ファイル）
-- `repo-preflight` の `pin` `SHA` は `main` に入っている `commit` にする。`PR` ブランチの `SHA` は `squash` `merge` と枝削除のあと `clone` から取れなくなる
-
-### 手元同等の確認手順
-
-`feature` 枝で `origin/main` との差分がある状態で実行する（`BASE==HEAD` は意図的に失敗させる）。
+### 手元の確認手順
 
 ```bash
-# 1) ai-ratchet-gate（tracked∧ignored の新規悪化だけ deny）
-python -m pip install --require-hashes -r requirements-tools.txt
-python -m ai_ratchet_gate --repo .
-
-# 2) repo-preflight（上流 clone。検査ロジックはコピーしない）
-REPO_PREFLIGHT_SHA=fe2e90f91615a5e5ed3f9b2b497c99f5786e5847
-git clone --no-checkout https://github.com/nexus-ai-2045/repo-preflight.git /tmp/repo-preflight
-git -C /tmp/repo-preflight checkout --detach "$REPO_PREFLIGHT_SHA"
-test "$(git -C /tmp/repo-preflight rev-parse HEAD)" = "$REPO_PREFLIGHT_SHA"
-
-git fetch origin main
-BASE="$(git rev-parse origin/main)"
-HEAD="$(git rev-parse HEAD)"
-test "$BASE" != "$HEAD"  # 空diff fail-closed
-
-python /tmp/repo-preflight/scripts/consistency_gate.py \
-  --repo . --base-ref "$BASE" --require-config --require-mode shadow --json
-
-python /tmp/repo-preflight/scripts/readiness_scan.py \
-  --repo . --release --consistency-base-ref origin/main
+python -m pytest -q
 ```
 
-`Actions` では必須チェック `all-green`（`preflight-gate` の `consistency_gate`・`readiness_scan`・`ratchet`）と `ci.yml` の `consistency` が `PR` ごとに同じ範囲を見る。
+`Actions` では `ci.yml` が `pull_request` と `main` への `push` で走り、必須チェック `all-green` は `test` が全部成功した時だけ成功する。
 
 ## 自動確認
 
 - `working` `tree` / `diff`: `git status --short --branch`, `git diff --check`
 - `test`: `python -m pytest -q`
 - `CI`: `Ubuntu` / `Windows`、`Python` 3.11 / 3.13（`ci.yml`）
-- `secret` / `personal` `path` / `required` `documents`: `repo-preflight`（上流 `pin`）
-- `tracked` ∧ `ignored` の新規悪化: `ai-ratchet-gate`
 - `GitHub` `identity` / `remote` `owner` / `visibility`: `github-cli-ops-guard`
 
 ## 保証境界
