@@ -27,6 +27,7 @@
 - `workflow_dispatch` で `BASE` と `HEAD` が同一（空 `diff`）のときは差分検査を緑にしない（`fail-closed`）
 - 既存の `ci.yml`（`pytest` + 薄い `consistency`）は別契約。本節の開発保証とは混ぜない
 - `ci.yml` は `pull_request` と `main` への `push` で走る（全枝の `push` は `PR` と二重になるため 2026-10-25 に `main` だけにした）
+- 自動検査の`job`は30分で打ち切る（`timeout-minutes: 30`）。処理が止まっても、既定の6時間まで動き続けない
 - `ci.yml` の `consistency` の比較元は、`PR` なら `base` `branch`、`push` なら直前の `push`（無ければ直前のコミット、初回コミットは空ツリーで全ファイル）
 - `repo-preflight` の `pin` `SHA` は `main` に入っている `commit` にする。`PR` ブランチの `SHA` は `squash` `merge` と枝削除のあと `clone` から取れなくなる
 
