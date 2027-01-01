@@ -31,6 +31,8 @@ python -m pytest -q
 
 `Actions` では `ci.yml` が `pull_request` と `main` への `push` で走り、必須チェック `all-green` は `test` が全部成功した時だけ成功する。
 
+自動検査の`job`は30分で打ち切る（`timeout-minutes: 30`）。処理が止まっても、既定の6時間まで動き続けない。
+
 ## 自動確認
 
 - `working` `tree` / `diff`: `git status --short --branch`, `git diff --check`
